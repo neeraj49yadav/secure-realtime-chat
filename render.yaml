@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: secure-chat-relay
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node src/server.js
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 4000
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: ROOM_INACTIVITY_TIMEOUT_MS
+        value: "3600000"

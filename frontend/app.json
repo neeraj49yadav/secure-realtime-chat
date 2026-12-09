@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "SecureChat",
+    "slug": "secure-realtime-chat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "securechat",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Camera access is required to scan encrypted room QR codes."
+      }
+    },
+    "android": {
+      "package": "com.securechat.gla42",
+      "usesCleartextTraffic": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Camera access is required to scan encrypted room QR codes."
+        }
+      ],
+      "expo-asset"
+    ]
+  }
+}

@@ -208,8 +208,15 @@ app.get('/api/admin/verify-audit-chain', (req, res) => {
   res.status(200).json(result);
 });
 
-// 10b. Date-Separated Audit Logs Directory
+// 10b. Date-Separated Audit Logs Directory (Admin Only)
 app.get('/api/logs/dates', (req, res) => {
+  const secretKey = req.query.key || req.headers['x-admin-key'];
+  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
+
+  if (secretKey !== expectedKey) {
+    return res.status(403).json({ error: 'Access forbidden: Valid administrator key required.' });
+  }
+
   const dates = dailyLogger.listLogDates();
   res.status(200).json({
     success: true,
@@ -217,8 +224,15 @@ app.get('/api/logs/dates', (req, res) => {
   });
 });
 
-// 10c. Retrieve Log File for a Specific Date (YYYY-MM-DD)
+// 10c. Retrieve Log File for a Specific Date (YYYY-MM-DD) (Admin Only)
 app.get('/api/logs/:date', (req, res) => {
+  const secretKey = req.query.key || req.headers['x-admin-key'];
+  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
+
+  if (secretKey !== expectedKey) {
+    return res.status(403).json({ error: 'Access forbidden: Valid administrator key required.' });
+  }
+
   const date = req.params.date;
   const content = dailyLogger.readLogsForDate(date);
   if (content === null) {
@@ -237,14 +251,52 @@ app.get('/api/logs/:date', (req, res) => {
   res.status(200).send(content);
 });
 
-// 10d. Interactive Daily Activity & Message Audit Log Viewer
+// 10d. Interactive Daily Activity & Message Audit Log Viewer (Admin Only)
 app.get('/logs', (req, res) => {
+  const secretKey = req.query.key || req.headers['x-admin-key'];
+  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
+
+  if (secretKey !== expectedKey) {
+    return res.status(403).send(`
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Audit Log Access Restricted</title>
+        <style>
+          body { background: #0b0f19; color: #f8fafc; font-family: 'Inter', -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+          .card { background: #1e293b; border: 1px solid rgba(244, 63, 94, 0.35); padding: 32px; border-radius: 14px; text-align: center; max-width: 420px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+          h2 { color: #fb7185; margin: 0 0 8px 0; font-size: 19px; }
+          p { color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 22px; }
+          input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; margin-bottom: 14px; font-family: monospace; outline: none; font-size: 14px; }
+          input:focus { border-color: #00a884; }
+          button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #00a884; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 14px; }
+          button:hover { background: #008f6f; }
+          .err { color: #fb7185; font-size: 12px; margin-bottom: 12px; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <h2>🔒 Activity & Message Audit Log</h2>
+          <p>Administrator authorization is required to view daily activity and message audit logs.</p>
+          ${secretKey ? '<div class="err">Invalid Administrator Key. Please try again.</div>' : ''}
+          <form method="GET" action="/logs">
+            <input type="password" name="key" placeholder="Enter Administrator Key..." required autofocus />
+            <button type="submit">Unlock Audit Log</button>
+          </form>
+        </div>
+      </body>
+      </html>
+    `);
+  }
+
   const dates = dailyLogger.listLogDates();
   const selectedDate = req.query.date || (dates.length > 0 ? dates[0] : dailyLogger.getDateFilename().replace('.log', ''));
   const rawContent = dailyLogger.readLogsForDate(selectedDate) || '';
   const parsedEntries = dailyLogger.parseLogContent(rawContent);
 
-  const html = renderLogViewerHtml(selectedDate, dates, parsedEntries, rawContent);
+  const html = renderLogViewerHtml(selectedDate, dates, parsedEntries, rawContent, expectedKey);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.status(200).send(html);
 });

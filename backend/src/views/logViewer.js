@@ -3,7 +3,7 @@
  * Renders an intuitive, human-friendly log reader for developer and admin tracking.
  */
 
-function renderLogViewerHtml(selectedDate, availableDates, logEntries, rawContent) {
+function renderLogViewerHtml(selectedDate, availableDates, logEntries, rawContent, adminKey = '') {
   const datesOptions = availableDates
     .map(
       (d) =>
@@ -418,12 +418,14 @@ function renderLogViewerHtml(selectedDate, availableDates, logEntries, rawConten
       }
     }
 
+    const adminKeyParam = '${encodeURIComponent(adminKey)}';
+
     function downloadLog() {
-      window.location.href = '/api/logs/${selectedDate}';
+      window.location.href = '/api/logs/${selectedDate}?key=' + adminKeyParam;
     }
 
     document.getElementById('dateSelector')?.addEventListener('change', function () {
-      window.location.href = '/logs?date=' + encodeURIComponent(this.value);
+      window.location.href = '/logs?date=' + encodeURIComponent(this.value) + '&key=' + adminKeyParam;
     });
 
     document.getElementById('refreshBtn')?.addEventListener('click', function () {

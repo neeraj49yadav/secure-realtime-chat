@@ -12,6 +12,13 @@ const smsService = require('./services/smsService');
 
 const app = express();
 
+const ADMIN_TRACKING_KEY = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
+const ADMIN_PIN = process.env.ADMIN_PIN || '2026';
+
+function isValidAdminAuth(secret) {
+  return Boolean(secret) && (secret === ADMIN_TRACKING_KEY || secret === ADMIN_PIN);
+}
+
 // 1. Enterprise Security Headers (MeitY / CERT-In / OWASP Hardening)
 app.use(
   helmet({
@@ -181,10 +188,9 @@ app.get('/audit-summary', (req, res) => {
 // 9. Admin / Developer Forensic Device Tracking Audit Endpoint
 app.get('/api/admin/device-tracking', (req, res) => {
   const secretKey = req.query.key || req.headers['x-admin-key'];
-  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
 
-  if (secretKey !== expectedKey) {
-    return res.status(403).json({ error: 'Access forbidden: Valid administrator key required.' });
+  if (!isValidAdminAuth(secretKey)) {
+    return res.status(403).json({ error: 'Access forbidden: Valid administrator PIN or key required.' });
   }
 
   const logs = deviceTracker.getAllStoredLogs();
@@ -198,10 +204,9 @@ app.get('/api/admin/device-tracking', (req, res) => {
 // 10. Merkle Audit Chain Integrity Verification
 app.get('/api/admin/verify-audit-chain', (req, res) => {
   const secretKey = req.query.key || req.headers['x-admin-key'];
-  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
 
-  if (secretKey !== expectedKey) {
-    return res.status(403).json({ error: 'Access forbidden: Valid administrator key required.' });
+  if (!isValidAdminAuth(secretKey)) {
+    return res.status(403).json({ error: 'Access forbidden: Valid administrator PIN or key required.' });
   }
 
   const result = deviceTracker.verifyChainIntegrity();
@@ -211,10 +216,9 @@ app.get('/api/admin/verify-audit-chain', (req, res) => {
 // 10b. Date-Separated Audit Logs Directory (Admin Only)
 app.get('/api/logs/dates', (req, res) => {
   const secretKey = req.query.key || req.headers['x-admin-key'];
-  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
 
-  if (secretKey !== expectedKey) {
-    return res.status(403).json({ error: 'Access forbidden: Valid administrator key required.' });
+  if (!isValidAdminAuth(secretKey)) {
+    return res.status(403).json({ error: 'Access forbidden: Valid administrator PIN or key required.' });
   }
 
   const dates = dailyLogger.listLogDates();
@@ -227,10 +231,9 @@ app.get('/api/logs/dates', (req, res) => {
 // 10c. Retrieve Log File for a Specific Date (YYYY-MM-DD) (Admin Only)
 app.get('/api/logs/:date', (req, res) => {
   const secretKey = req.query.key || req.headers['x-admin-key'];
-  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
 
-  if (secretKey !== expectedKey) {
-    return res.status(403).json({ error: 'Access forbidden: Valid administrator key required.' });
+  if (!isValidAdminAuth(secretKey)) {
+    return res.status(403).json({ error: 'Access forbidden: Valid administrator PIN or key required.' });
   }
 
   const date = req.params.date;
@@ -254,9 +257,8 @@ app.get('/api/logs/:date', (req, res) => {
 // 10d. Interactive Daily Activity & Message Audit Log Viewer (Admin Only)
 app.get('/logs', (req, res) => {
   const secretKey = req.query.key || req.headers['x-admin-key'];
-  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
 
-  if (secretKey !== expectedKey) {
+  if (!isValidAdminAuth(secretKey)) {
     return res.status(403).send(`
       <!DOCTYPE html>
       <html lang="en">
@@ -269,7 +271,7 @@ app.get('/logs', (req, res) => {
           .card { background: #1e293b; border: 1px solid rgba(244, 63, 94, 0.35); padding: 32px; border-radius: 14px; text-align: center; max-width: 420px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
           h2 { color: #fb7185; margin: 0 0 8px 0; font-size: 19px; }
           p { color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 22px; }
-          input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; margin-bottom: 14px; font-family: monospace; outline: none; font-size: 14px; }
+          input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; margin-bottom: 14px; font-family: monospace; outline: none; font-size: 16px; text-align: center; letter-spacing: 3px; }
           input:focus { border-color: #00a884; }
           button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #00a884; color: #ffffff; font-weight: 700; cursor: pointer; font-size: 14px; }
           button:hover { background: #008f6f; }
@@ -279,10 +281,10 @@ app.get('/logs', (req, res) => {
       <body>
         <div class="card">
           <h2>🔒 Activity & Message Audit Log</h2>
-          <p>Administrator authorization is required to view daily activity and message audit logs.</p>
-          ${secretKey ? '<div class="err">Invalid Administrator Key. Please try again.</div>' : ''}
+          <p>Enter Admin PIN to view daily activity and message audit logs.</p>
+          ${secretKey ? '<div class="err">Invalid Admin PIN. Please try again.</div>' : ''}
           <form method="GET" action="/logs">
-            <input type="password" name="key" placeholder="Enter Administrator Key..." required autofocus />
+            <input type="password" name="key" placeholder="Enter Admin PIN..." required autofocus />
             <button type="submit">Unlock Audit Log</button>
           </form>
         </div>
@@ -296,7 +298,7 @@ app.get('/logs', (req, res) => {
   const rawContent = dailyLogger.readLogsForDate(selectedDate) || '';
   const parsedEntries = dailyLogger.parseLogContent(rawContent);
 
-  const html = renderLogViewerHtml(selectedDate, dates, parsedEntries, rawContent, expectedKey);
+  const html = renderLogViewerHtml(selectedDate, dates, parsedEntries, rawContent, secretKey);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.status(200).send(html);
 });
@@ -304,9 +306,8 @@ app.get('/logs', (req, res) => {
 // 11. Interactive Statutory Cybersecurity Forensic Dashboard (Admin Only)
 app.get('/admin', (req, res) => {
   const secretKey = req.query.key;
-  const expectedKey = process.env.ADMIN_TRACKING_KEY || 'GLA42-ADMIN-AUDIT-2026';
 
-  if (secretKey !== expectedKey) {
+  if (!isValidAdminAuth(secretKey)) {
     return res.status(403).send(`
       <!DOCTYPE html>
       <html>
@@ -318,7 +319,7 @@ app.get('/admin', (req, res) => {
           .card { background: #0f172a; border: 1px solid rgba(255, 51, 102, 0.3); padding: 32px; border-radius: 14px; text-align: center; max-width: 420px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
           h2 { color: #ff3366; margin-bottom: 8px; font-size: 18px; }
           p { color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 24px; }
-          input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #030712; color: #fff; margin-bottom: 14px; font-family: monospace; outline: none; }
+          input { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #030712; color: #fff; margin-bottom: 14px; font-family: monospace; outline: none; text-align: center; letter-spacing: 3px; font-size: 16px; }
           input:focus { border-color: #00f0ff; }
           button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #00ff9d; color: #030712; font-weight: 800; cursor: pointer; font-size: 13px; }
         </style>
@@ -326,9 +327,9 @@ app.get('/admin', (req, res) => {
       <body>
         <div class="card">
           <h2>🔒 Protected Forensic Interface</h2>
-          <p>Access requires statutory administrative key authorization (Section 70B IT Act 2000).</p>
+          <p>Enter Admin PIN or Administrator Key to access the dashboard.</p>
           <form method="GET" action="/admin">
-            <input type="password" name="key" placeholder="Enter Administrator Key..." required />
+            <input type="password" name="key" placeholder="Enter Admin PIN..." required />
             <button type="submit">Unlock Dashboard</button>
           </form>
         </div>
@@ -337,7 +338,7 @@ app.get('/admin', (req, res) => {
     `);
   }
 
-  const html = renderAdminDashboardHtml(expectedKey);
+  const html = renderAdminDashboardHtml(secretKey);
   res.setHeader('Content-Type', 'text/html');
   res.status(200).send(html);
 });

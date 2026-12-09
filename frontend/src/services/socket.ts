@@ -4,13 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEY_SERVER_URL = '@securechat_server_url';
 
+export const PRODUCTION_RELAY_URL = 'https://secure-chat-relay-uufw.onrender.com';
+
 const getDefaultServerUrl = () => {
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
-    return `http://${window.location.hostname}:4000`;
-  }
-  return Platform.OS === 'android'
-    ? 'http://192.168.0.100:4000'
-    : 'http://localhost:4000';
+  return process.env.EXPO_PUBLIC_RELAY_URL || PRODUCTION_RELAY_URL;
 };
 
 export const DEFAULT_SERVER_URL = getDefaultServerUrl();

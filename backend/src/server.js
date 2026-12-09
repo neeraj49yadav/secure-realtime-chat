@@ -8,6 +8,9 @@ const roomManager = require('./services/roomManager');
 const server = http.createServer(app);
 
 const io = new Server(server, {
+  maxHttpBufferSize: 1e7, // 10 MB to support encrypted photos & voice memos
+  pingTimeout: 60000,
+  pingInterval: 25000,
   cors: {
     origin: ALLOWED_ORIGINS,
     methods: ['GET', 'POST']

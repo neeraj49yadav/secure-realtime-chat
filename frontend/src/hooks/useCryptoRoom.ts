@@ -34,6 +34,7 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
 
   const [selectedTtl, setSelectedTtl] = useState<BurnOption>(15);
   const keyRef = useRef<string>('');
+  const activeRoomRef = useRef<{ roomId: string; isCreator: boolean }>({ roomId: '', isCreator: false });
   const typingTimeoutRef = useRef<any>(null);
 
   useEffect(() => {
@@ -82,6 +83,7 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
     }
     socketService.disconnect();
     keyRef.current = '';
+    activeRoomRef.current = { roomId: '', isCreator: false };
     setState({
       roomId: '',
       keyHex: '',
@@ -108,6 +110,7 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
       socketService.disconnect();
     }, 250);
     keyRef.current = '';
+    activeRoomRef.current = { roomId: '', isCreator: false };
     setState({
       roomId: '',
       keyHex: '',
@@ -129,6 +132,7 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
     }
     socketService.disconnect();
     keyRef.current = '';
+    activeRoomRef.current = { roomId: '', isCreator: false };
 
     setState({
       roomId: 'GLA-STUDY-GRP-42',
@@ -213,16 +217,35 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
       socket.off('peer-typing');
       socket.off('new-message');
 
-      // Emit either create or join with userHash for host recognition and handover
+      activeRoomRef.current = { roomId: upperId, isCreator: asCreator };
       const userHash = currentUser?.accountHash || '';
-      if (asCreator) {
-        socket.emit('create-room', { roomId: upperId, userHash });
-      } else {
-        socket.emit('join-room', { roomId: upperId, userHash });
+      let initialJoinSent = false;
+
+      const emitRoomEntry = (isReconnect: boolean) => {
+        if (!activeRoomRef.current.roomId) return;
+        if (asCreator && !isReconnect) {
+          socket.emit('create-room', { roomId: upperId, userHash });
+        } else {
+          socket.emit('join-room', { roomId: upperId, userHash });
+        }
+      };
+
+      if (socket.connected) {
+        initialJoinSent = true;
+        emitRoomEntry(false);
       }
 
       socket.on('connect', () => {
         setState((prev) => ({ ...prev, isConnected: true }));
+        if (activeRoomRef.current.roomId) {
+          if (!initialJoinSent) {
+            initialJoinSent = true;
+            emitRoomEntry(false);
+          } else {
+            // Re-join room on socket reconnect so Host/Peer never miss messages
+            emitRoomEntry(true);
+          }
+        }
       });
 
       socket.on('disconnect', () => {

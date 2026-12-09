@@ -124,9 +124,9 @@ module.exports = function registerChatHandlers(io) {
         return;
       }
 
-      // Payload sanity limits (Max 2MB per payload to prevent RAM exhaustion)
-      if (ciphertext.length > 2097152) {
-        socket.emit('error-message', { message: 'Payload size exceeds 2MB limit.' });
+      // Payload sanity limits (Max 8MB per payload for encrypted photos & audio)
+      if (ciphertext.length > 8388608) {
+        socket.emit('error-message', { message: 'Payload size exceeds 8MB limit.' });
         return;
       }
 

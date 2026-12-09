@@ -13,6 +13,7 @@ import {
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
 import { BurnOption } from '../types';
 
 interface Props {
@@ -319,8 +320,8 @@ export const ChatInputBar: React.FC<Props> = ({
     }
   };
 
-  // Attachment & Camera file pickers
-  const handleAttachment = () => {
+  // Attachment & Camera file pickers (Web + Native Android/iOS)
+  const handleAttachment = async () => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const input = document.createElement('input');
       input.type = 'file';
@@ -338,10 +339,32 @@ export const ChatInputBar: React.FC<Props> = ({
         }
       };
       input.click();
+      return;
+    }
+
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permission Required', 'Please allow photo library access to attach images.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        base64: true,
+        quality: 0.45
+      });
+      if (!result.canceled && result.assets?.[0]?.base64 && onSendMedia) {
+        const asset = result.assets[0];
+        const mime = asset.mimeType || 'image/jpeg';
+        onSendMedia(`data:${mime};base64,${asset.base64}`, asset.fileName || '');
+      }
+    } catch (err) {
+      console.warn('Attachment picker error:', err);
+      Alert.alert('Attachment Error', 'Unable to open gallery.');
     }
   };
 
-  const handleCamera = () => {
+  const handleCamera = async () => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       const input = document.createElement('input');
       input.type = 'file';
@@ -360,6 +383,27 @@ export const ChatInputBar: React.FC<Props> = ({
         }
       };
       input.click();
+      return;
+    }
+
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Camera Permission', 'Please allow camera access to take photos.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        base64: true,
+        quality: 0.45
+      });
+      if (!result.canceled && result.assets?.[0]?.base64 && onSendMedia) {
+        const asset = result.assets[0];
+        const mime = asset.mimeType || 'image/jpeg';
+        onSendMedia(`data:${mime};base64,${asset.base64}`, 'Captured Photo');
+      }
+    } catch (err) {
+      console.warn('Camera capture error:', err);
+      Alert.alert('Camera Error', 'Unable to open camera.');
     }
   };
 

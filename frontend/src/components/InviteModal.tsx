@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Modal, TouchableOpacity, StyleSheet, Image, useWindowDimensions } from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { View, Text, Modal, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
 import QRCode from 'qrcode';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { theme } from '../constants/theme';
-import { generateInviteUri, generateWebInviteUri } from '../services/crypto';
+import { generateWebInviteUri } from '../services/crypto';
 
 interface Props {
   visible: boolean;
@@ -21,22 +22,27 @@ export const InviteModal: React.FC<Props> = ({
   const isTablet = width >= 600;
 
   const [copied, setCopied] = useState(false);
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const inviteUri = generateInviteUri(roomId, keyHex);
   const webUri = generateWebInviteUri(roomId, keyHex);
 
-  useEffect(() => {
-    if (visible && roomId && keyHex) {
-      QRCode.toDataURL(webUri, {
-        width: 180,
-        margin: 1,
-        color: {
-          dark: '#05070c',
-          light: '#ffffff'
+  // Build crisp, cross-platform SVG QR path synchronously (works on Android, iOS, and Web)
+  const qrSvgData = useMemo(() => {
+    if (!visible || !roomId || !keyHex) return null;
+    try {
+      const qr = QRCode.create(webUri, { errorCorrectionLevel: 'M' });
+      const size = qr.modules.size;
+      const data = qr.modules.data;
+      let pathD = '';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (data[r * size + c]) {
+            pathD += `M${c},${r}h1v1h-1z`;
+          }
         }
-      })
-        .then((url) => setQrDataUrl(url))
-        .catch((err) => console.error('Failed to generate optical QR code:', err));
+      }
+      return { size, pathD };
+    } catch (err) {
+      console.error('Failed to generate optical QR code:', err);
+      return null;
     }
   }, [visible, roomId, keyHex, webUri]);
 
@@ -61,8 +67,21 @@ export const InviteModal: React.FC<Props> = ({
 
           {/* QR Code Container */}
           <View style={styles.qrContainer}>
-            {qrDataUrl ? (
-              <Image source={{ uri: qrDataUrl }} style={styles.qrImage} resizeMode="contain" />
+            {qrSvgData ? (
+              <Svg
+                width={180}
+                height={180}
+                viewBox={`-2 -2 ${qrSvgData.size + 4} ${qrSvgData.size + 4}`}
+              >
+                <Rect
+                  x={-2}
+                  y={-2}
+                  width={qrSvgData.size + 4}
+                  height={qrSvgData.size + 4}
+                  fill="#ffffff"
+                />
+                <Path d={qrSvgData.pathD} fill="#05070c" />
+              </Svg>
             ) : (
               <View style={styles.qrPlaceholder}>
                 <Text style={styles.qrLoadingText}>Generating QR...</Text>

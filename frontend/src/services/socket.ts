@@ -26,14 +26,12 @@ class SocketService {
       const stored = await AsyncStorage.getItem(STORAGE_KEY_SERVER_URL);
       if (stored && stored.trim().length > 0) {
         const cleanStored = stored.trim();
-        const isWebExternal =
-          Platform.OS === 'web' &&
-          typeof window !== 'undefined' &&
-          window.location?.hostname &&
-          window.location.hostname !== 'localhost' &&
-          window.location.hostname !== '127.0.0.1';
-        if (!(isWebExternal && cleanStored.includes('localhost'))) {
+        // Ignore stale local/LAN URLs left over from previous dev builds
+        const isStaleLocal = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.|10\.|172\.)/i.test(cleanStored);
+        if (!isStaleLocal) {
           this.serverUrl = cleanStored;
+        } else {
+          await AsyncStorage.removeItem(STORAGE_KEY_SERVER_URL);
         }
       }
       this.isLoadedFromStorage = true;
@@ -65,9 +63,9 @@ class SocketService {
       this.socket = io(this.serverUrl, {
         transports: ['websocket', 'polling'],
         reconnection: true,
-        reconnectionAttempts: 15,
+        reconnectionAttempts: 20,
         reconnectionDelay: 1000,
-        timeout: 10000
+        timeout: 25000
       });
     } else if (this.socket.disconnected) {
       this.socket.connect();

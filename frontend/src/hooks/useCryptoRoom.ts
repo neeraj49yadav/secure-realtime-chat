@@ -194,6 +194,7 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
         ...prev,
         roomId: upperId,
         keyHex: key,
+        isConnected: socket.connected,
         isDecoyMode: false,
         isCreator: asCreator,
         roomError: undefined,
@@ -201,6 +202,16 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
         safetyFingerprint: fingerprint,
         isPeerTyping: false
       }));
+
+      // Clean up any previous room listeners before attaching fresh ones
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('room-status');
+      socket.off('host-promoted');
+      socket.off('room-error');
+      socket.off('room-destroyed');
+      socket.off('peer-typing');
+      socket.off('new-message');
 
       // Emit either create or join with userHash for host recognition and handover
       const userHash = currentUser?.accountHash || '';
@@ -222,10 +233,11 @@ export function useCryptoRoom(currentUser?: UserAccount | null) {
         'room-status',
         (payload: { participantCount: number; isCreator?: boolean; newHostSocketId?: string }) => {
           setState((prev) => {
-            const socket = socketService.getSocket();
-            const isNowHost = payload.newHostSocketId && socket ? socket.id === payload.newHostSocketId : prev.isCreator;
+            const activeSock = socketService.getSocket();
+            const isNowHost = payload.newHostSocketId && activeSock ? activeSock.id === payload.newHostSocketId : prev.isCreator;
             return {
               ...prev,
+              isConnected: true,
               participantCount: payload.participantCount,
               isCreator: payload.isCreator !== undefined ? payload.isCreator : isNowHost
             };
